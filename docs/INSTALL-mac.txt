@@ -1,0 +1,19 @@
+TONNETZ WALKER — macOS install
+
+1. Quit Ableton Live.
+2. Open TonnetzWalker-macOS.dmg. In the window that appears:
+     drag  TonnetzWalker.vst3       onto  "Drag VST3 here"
+     drag  TonnetzWalker.component  onto  "Drag Component here"
+   (Finder may ask for your Mac password — these are the system plug-in folders.)
+3. If this build is NOT notarized yet (no Developer ID set up), allow it once in Terminal:
+     cd /Library/Audio/Plug-Ins && sudo xattr -cr VST3/TonnetzWalker.vst3 Components/TonnetzWalker.component && sudo codesign --force --deep --sign - VST3/TonnetzWalker.vst3 Components/TonnetzWalker.component && killall -9 AudioComponentRegistrar 2>/dev/null; echo Done
+4. Open Live > Settings > Plug-Ins, click Rescan.
+5. Find it under Plug-Ins > VST3 (or Audio Units) > Jon Pape > Tonnetz Walker.
+
+TonnetzWalker.app is a standalone version for quick testing outside Live (it plays its built-in voice).
+
+Setting it up in Live (it sends MIDI to another track):
+  Track 1: load Tonnetz Walker and arm it. Play notes or a clip into it.
+  Track 2: load any instrument. Set MIDI From to "1-Tonnetz Walker", choose "Tonnetz Walker" in the
+           box under it, and set Monitor to In.
+  Turn VOICE off on the panel if you only want to hear track 2.

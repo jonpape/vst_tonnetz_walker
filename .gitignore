@@ -1,0 +1,11 @@
+build/
+build-*/
+cmake-build-*/
+render-out/
+dist/
+.DS_Store
+*.xcworkspace/
+xcuserdata/
+.vs/
+.vscode/
+.idea/
