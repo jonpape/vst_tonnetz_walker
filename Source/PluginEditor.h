@@ -25,21 +25,20 @@ private:
     void place (juce::Component& c, int x, int y, int w, int h) { addAndMakeVisible (c); c.setBounds (x, y, w, h); }
     void paintDisplay (juce::Graphics&, juce::Rectangle<float>);
     juce::String displaySignature() const;
-    void rebuildPresets (int mode);
     void showHelp (juce::Component* c, juce::Point<int> panelPos);
     void flash (const juce::String& text);
     void setParam (const char* id, float value);
 
     TonnetzWalkerProcessor& proc;
-    juce::OwnedArray<Chip> rootChips, slotChips, modeChips, presetChips;
+    juce::OwnedArray<Chip> rootChips, modeChips;
+    juce::OwnedArray<Pad> slotPads;
+    std::unique_ptr<juce::ParameterAttachment> slotAttach;
     Chip followChip { "Follow" }, syncChip { "Sync" }, voiceChip { "Voice" };
-    std::unique_ptr<ParamChips> rootGroup, slotGroup, modeGroup, followGroup, syncGroup, voiceGroup;
+    std::unique_ptr<ParamChips> rootGroup, modeGroup, followGroup, syncGroup, voiceGroup;
     IconButton revButton { IconButton::Reverse }, clearButton { IconButton::Clear }, playButton { IconButton::Play };
     std::unique_ptr<juce::ParameterAttachment> revAttach, playAttach;
     Knob rate, gate, octave, tempo, level, tone;
     Lattice lattice;
-    std::vector<int> presetIndex;
-    int listedMode = -1;
 
     std::map<juce::Component*, std::function<juce::String()>> help;
     juce::String footer, lastDisplay;

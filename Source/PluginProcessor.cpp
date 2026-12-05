@@ -3,7 +3,6 @@
 
 namespace
 {
-    const char* const kDefaultSlots[tz::kSlots] { "Major triad", "Minor triad", "Major 7", "Minor 9", "Hexatonic roll", "Pentatonic" };
     constexpr int kChannel = 1;
 
     juce::String pathToString (const tz::Path& path)
@@ -35,7 +34,7 @@ TonnetzWalkerProcessor::TonnetzWalkerProcessor()
 {
     for (int k = 0; k < tz::kSlots; ++k)
     {
-        const auto& preset = tz::presets()[(size_t) tz::presetIndex (kDefaultSlots[k])];
+        const auto& preset = tz::presets()[(size_t) tz::presetIndex (tz::defaultSlotPreset (k))];
         slots[(size_t) k] = { preset.path, preset.name };
         audioPaths[(size_t) k] = preset.path;
     }
@@ -170,7 +169,9 @@ void TonnetzWalkerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     ui.hostSync.store (onHostGrid);
 
     const double rateBeats = choices::rateBeats[juce::jlimit (0, 6, (int) p (pid::rate)->load())];
-    const double minGap = 0.03 * bpm / 60.0;   // a grid line within 30 ms of a fresh trigger is skipped (no flams)
+    // A grid line within 30 ms of a fresh trigger is skipped (no flams). Measured in samples, never in song
+    // position, because Live's song position jumps backwards at every loop point.
+    const long long minGapSamples = (long long) (0.03 * sr);
     const bool follow = p (pid::follow)->load() > 0.5f;
     const bool play = p (pid::play)->load() > 0.5f;
     const bool voiceOn = p (pid::voice)->load() > 0.5f;
@@ -206,11 +207,18 @@ void TonnetzWalkerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
     for (int i = 0; i < n; ++i)
     {
         const double beat = beat0 + beatsPerSample * i;
+        const long long now = sampleClock + i;
 
-        while (it != midi.end() && (*it).samplePosition <= i)
+        // Events at this sample: note-offs first, so a clip note that ends exactly where the next one
+        // starts never cancels the new note
+        const auto first = it;
+        while (it != midi.end() && (*it).samplePosition <= i) ++it;
+        for (int pass = 0; pass < 2; ++pass)
+        for (auto e = first; e != it; ++e)
         {
-            const auto m = (*it).getMessage();
-            ++it;
+            const auto m = (*e).getMessage();
+            const bool isOff = m.isNoteOff() || m.isAllNotesOff() || m.isAllSoundOff();
+            if ((pass == 0) != isOff) continue;
             if (m.isNoteOn())
             {
                 const int note = m.getNoteNumber();
@@ -256,12 +264,12 @@ void TonnetzWalkerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
             if (triggerNow)
             {
                 fireStep (out, i, beat, rateBeats);
-                triggerBeat = beat;
+                triggerSample = now;
                 triggerNow = false;
             }
             else if (idx != lastIndex)
             {
-                if (beat - triggerBeat >= minGap) fireStep (out, i, beat, rateBeats);
+                if (now - triggerSample >= minGapSamples) fireStep (out, i, beat, rateBeats);
             }
             lastIndex = idx;
             wasRunning = true;
@@ -278,6 +286,7 @@ void TonnetzWalkerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juc
         }
     }
     lastBeat = beat0 + beatsPerSample * n;
+    sampleClock += n;
     ui.running.store (heldCount > 0 || play);
     ui.held.store (heldCount > 0);
 

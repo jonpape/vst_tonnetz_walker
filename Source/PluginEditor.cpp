@@ -28,32 +28,37 @@ Panel::Panel (TonnetzWalkerProcessor& p)
     for (int k = 0; k < 12; ++k)
     {
         auto* c = rootChips.add (new Chip (choices::notes[k], false));
-        place (*c, 32 + (k % 6) * 48, 214 + (k / 6) * 32, 40, 24);
+        place (*c, 32 + (k % 6) * 48, 222 + (k / 6) * 32, 40, 24);
         roots.push_back (c);
         help[c] = [this] { return "Base tone" + dot + choices::notes[(int) proc.apvts.getRawParameterValue (pid::root)->load()]
                                   + dot + "the walk starts here when no note is coming in (or Follow is off)"; };
     }
     rootGroup = std::make_unique<ParamChips> (*s.getParameter (pid::root), roots);
 
-    // Path slots
-    std::vector<Chip*> slotList;
+    // 16 numbered path slots: two columns of raised pads on the right
     for (int k = 0; k < tz::kSlots; ++k)
     {
-        auto* c = slotChips.add (new Chip (pad2 (k + 1)));
-        place (*c, 32 + k * 48, 308, 40, 24);
-        slotList.push_back (c);
-        help[c] = [this, k] { return "Path slot " + pad2 (k + 1) + dot + proc.getSlot (k).name + dot + "six stored walks, switchable by automation"; };
+        auto* pad = slotPads.add (new Pad (k + 1));
+        place (*pad, 794 + (k % 2) * 71, 94 + (k / 2) * 48, 63, 40);
+        pad->onClick = [this, k] { slotAttach->setValueAsCompleteGesture ((float) k); };
+        help[pad] = [this, k] { return "Path slot " + pad2 (k + 1) + dot + proc.getSlot (k).name + dot + "click to play and edit this walk (the slot is automatable)"; };
     }
-    slotGroup = std::make_unique<ParamChips> (*s.getParameter (pid::slot), slotList, [this] (int) { lattice.recentre(); });
+    slotAttach = std::make_unique<juce::ParameterAttachment> (*s.getParameter (pid::slot), [this] (float v)
+    {
+        const int k = juce::roundToInt (v);
+        for (int m = 0; m < slotPads.size(); ++m) { slotPads[m]->selected = m == k; slotPads[m]->repaint(); }
+        lattice.recentre();
+    });
+    slotAttach->sendInitialUpdate();
 
     // Reverse, clear, mode
-    place (revButton, 40, 344, 32, 32);
+    place (revButton, 40, 324, 32, 32);
     revAttach = std::make_unique<juce::ParameterAttachment> (*s.getParameter (pid::reverse), [this] (float v) { revButton.lit = v > 0.5f; revButton.repaint(); });
     revAttach->sendInitialUpdate();
     revButton.onClick = [this] { revAttach->setValueAsCompleteGesture (proc.isReversed() ? 0.0f : 1.0f); };
     help[&revButton] = [this] { return juce::String ("Reverse") + dot + (proc.isReversed() ? "on" : "off") + dot + "keeps the first note and plays the rest backwards (F C A" + arrow.trim() + " F A C)"; };
 
-    place (clearButton, 100, 344, 32, 32);
+    place (clearButton, 100, 324, 32, 32);
     clearButton.onClick = [this] { proc.setSlot (proc.currentSlot(), tz::Path {}, "Custom"); lattice.recentre(); };
     help[&clearButton] = [] { return juce::String ("Clear") + dot + "resets this slot to the base tone only"; };
 
@@ -61,11 +66,11 @@ Panel::Panel (TonnetzWalkerProcessor& p)
     for (int k = 0; k < 3; ++k)
     {
         auto* c = modeChips.add (new Chip (choices::modes[k]));
-        place (*c, 148 + k * 56, 348, 52, 24);
+        place (*c, 148 + k * 56, 328, 52, 24);
         modes.push_back (c);
         help[c] = [] { return juce::String ("Mode") + dot + "Arp plays the notes one at a time" + dot + "Triad steps through the chords the walk passes" + dot + "Chord strikes it all at once"; };
     }
-    modeGroup = std::make_unique<ParamChips> (*s.getParameter (pid::mode), modes, [this] (int m) { rebuildPresets (m); lattice.refresh(); });
+    modeGroup = std::make_unique<ParamChips> (*s.getParameter (pid::mode), modes, [this] (int) { lattice.refresh(); });
     for (int k = 0; k < 3; ++k)
         modeChips[k]->onClick = [this, k]
         {
@@ -76,11 +81,11 @@ Panel::Panel (TonnetzWalkerProcessor& p)
         };
 
     // Play row
-    place (rate, 28, 430, 48, 56);
-    place (gate, 84, 430, 48, 56);
-    place (octave, 140, 430, 48, 56);
-    place (tempo, 196, 430, 48, 56);
-    place (playButton, 260, 434, 32, 32);
+    place (rate, 28, 414, 48, 56);
+    place (gate, 84, 414, 48, 56);
+    place (octave, 140, 414, 48, 56);
+    place (tempo, 196, 414, 48, 56);
+    place (playButton, 260, 418, 32, 32);
     playAttach = std::make_unique<juce::ParameterAttachment> (*s.getParameter (pid::play), [this] (float v) { playButton.lit = v > 0.5f; playButton.repaint(); });
     playAttach->sendInitialUpdate();
     playButton.onClick = [this] { playAttach->setValueAsCompleteGesture (proc.apvts.getRawParameterValue (pid::play)->load() > 0.5f ? 0.0f : 1.0f); };
@@ -116,9 +121,9 @@ Panel::Panel (TonnetzWalkerProcessor& p)
     place (level, 548, 430, 48, 56);
     place (tone, 604, 430, 48, 56);
 
-    rebuildPresets (proc.currentMode());
 
     addMouseListener (this, true);
+    refresh();
 }
 
 Panel::~Panel() { removeMouseListener (this); }
@@ -133,29 +138,6 @@ void Panel::setParam (const char* id, float value)
     }
 }
 
-void Panel::rebuildPresets (int mode)
-{
-    if (mode == listedMode) return;
-    listedMode = mode;
-    presetChips.clear();
-    presetIndex.clear();
-    const auto& list = tz::presets();
-    int row = 0;
-    for (int k = 0; k < (int) list.size(); ++k)
-    {
-        if (! tz::presetSuits (list[(size_t) k], mode)) continue;
-        auto* c = presetChips.add (new Chip (list[(size_t) k].name));
-        c->outlineOnly = true;
-        c->leftAligned = true;
-        place (*c, 794, 94 + row * 26, 134, 24);
-        presetIndex.push_back (k);
-        c->onClick = [this, k] { proc.loadPreset (k, proc.currentSlot()); lattice.recentre(); repaint (displayBox.toNearestInt()); };
-        help[c] = [this, k] { const auto& pr = tz::presets()[(size_t) k];
-                              return juce::String (pr.name) + dot + pr.description + dot + "click to load into slot " + pad2 (proc.currentSlot() + 1); };
-        ++row;
-    }
-    repaint (794, 72, 134, 20);
-}
 
 void Panel::flash (const juce::String& text)
 {
@@ -203,11 +185,10 @@ void Panel::refresh()
     const auto sig = displaySignature();
     if (sig != lastDisplay) { lastDisplay = sig; repaint (displayBox.toNearestInt()); }
 
-    const auto name = proc.getSlot (proc.currentSlot()).name;
-    for (size_t k = 0; k < presetIndex.size(); ++k)
+    for (int k = 0; k < slotPads.size(); ++k)
     {
-        const bool on = name == tz::presets()[(size_t) presetIndex[k]].name;
-        if (presetChips[(int) k]->selected != on) { presetChips[(int) k]->selected = on; presetChips[(int) k]->repaint(); }
+        const juce::String shortName = tz::shortName (proc.getSlot (k).name.toRawUTF8());
+        if (slotPads[k]->shortName != shortName) { slotPads[k]->shortName = shortName; slotPads[k]->repaint(); }
     }
     if (flashUntil != 0 && juce::Time::getMillisecondCounter() >= flashUntil)
     {
@@ -295,20 +276,27 @@ void Panel::paint (juce::Graphics& g)
     g.setFont (tracked (sans (20.0f), -0.01f));
     g.drawText ("Tonnetz Walker", 32, 16, 400, 24, juce::Justification::centredLeft);
     g.setFont (tracked (mono (10.0f), 0.08f));
-    g.drawText (juce::String::fromUTF8 ("TW-1 \xc2\xb7 TONNETZ PATH SEQUENCER"), kW - 432, 22, 400, 12, juce::Justification::centredRight);
+    g.drawText (juce::String::fromUTF8 ("TW-2 \xc2\xb7 TONNETZ PATH SEQUENCER"), kW - 432, 22, 400, 12, juce::Justification::centredRight);
     g.setColour (brushed);
     g.fillRect (0, 55, kW, 1);
     g.fillRect (0, kH - 33, kW, 1);
 
+    // Soft shadows under every raised part: display, lattice panel, keys and buttons (knobs draw their own)
+    dropShadow (g, displayBox, 4.0f);
+    dropShadow (g, lattice.getBounds().toFloat(), 6.0f);
+    for (auto* child : getChildren())
+        if (child->isVisible() && (dynamic_cast<juce::Button*> (child) != nullptr))
+            dropShadow (g, child->getBounds().toFloat().reduced (0.5f), 3.0f);
+
     paintDisplay (g, displayBox);
 
-    drawSection (g, { 32, 192, 284, 14 }, "Base tone");
-    drawSection (g, { 32, 286, 284, 14 }, "Path slot");
-    drawLabel (g, { 16, 380, 80, 12 }, "Reverse");
-    drawLabel (g, { 92, 380, 48, 12 }, "Clear");
-    drawLabel (g, { 148, 380, 164, 12 }, "Mode");
-    drawSection (g, { 32, 408, 284, 14 }, "Play");
-    drawLabel (g, { 252, 474, 48, 12 }, "Play");
+    drawSection (g, { 32, 200, 284, 14 }, "Base tone");
+    drawSection (g, { 32, 302, 284, 14 }, "Path");
+    drawLabel (g, { 16, 360, 80, 12 }, "Reverse");
+    drawLabel (g, { 92, 360, 48, 12 }, "Clear");
+    drawLabel (g, { 148, 360, 164, 12 }, "Mode");
+    drawSection (g, { 32, 392, 284, 14 }, "Play");
+    drawLabel (g, { 252, 458, 48, 12 }, "Play");
 
     drawSection (g, { 332, 72, 446, 14 }, "Lattice");
     drawSection (g, { 332, 406, 446, 14 }, "Output");
@@ -316,7 +304,7 @@ void Panel::paint (juce::Graphics& g)
     g.setColour (graphite);
     g.drawText ("MIDI OUT", 676, 436, 102, 12, juce::Justification::centredRight);
     g.drawText ("CHANNEL 1", 676, 450, 102, 12, juce::Justification::centredRight);
-    drawSection (g, { 794, 72, 134, 14 }, choices::modes[juce::jmax (0, listedMode)] + " presets");
+    drawSection (g, { 794, 72, 134, 14 }, "Path slots");
 
     // Footer help
     g.setColour (ink);

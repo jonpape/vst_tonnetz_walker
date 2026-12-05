@@ -90,7 +90,8 @@ private:
 
     tw::SimpleSynth synth;
     juce::SmoothedValue<float> level;
-    double sr = 48000.0, freeBeats = 0.0, lastBeat = 0.0, triggerBeat = -1.0e9;
+    double sr = 48000.0, freeBeats = 0.0, lastBeat = 0.0;
+    long long sampleClock = 0, triggerSample = -1000000000LL;
     long long lastIndex = -1;
     int stepIndex = -1, lastRoot = -1;
     bool triggerNow = false, wasRunning = false, playWas = false, voiceWas = true;

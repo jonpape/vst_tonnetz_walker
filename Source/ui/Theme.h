@@ -14,7 +14,15 @@ namespace colours
     const juce::Colour signal   { 0xffE8552B };   // the single accent
     const juce::Colour white    { 0xffFEFEFE };   // top highlights only
     const juce::Colour shadow   { 0xff565556 };   // hairline hardware edges
+    // v2: selected state. A light blue opposite Signal Orange on the colour wheel, plus a deeper edge
+    const juce::Colour sky      { 0xff96CEE8 };
+    const juce::Colour skyDeep  { 0xff3A8DB8 };
+    const juce::Colour keyFace  { 0xffF9F9F6 };   // raised key face (between Paper and Pure White)
 }
+
+// Soft drop shadow under raised parts (keys, knobs, panels): short and diffuse, light from above
+void dropShadow (juce::Graphics&, juce::Rectangle<float> r, float corner);
+void dropShadowCircle (juce::Graphics&, juce::Point<float> centre, float radius);
 
 juce::Font sans (float px);       // Inter SemiBold, size in CSS pixels
 juce::Font sansBody (float px);   // Inter Regular

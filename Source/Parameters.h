@@ -23,7 +23,7 @@ namespace choices
 {
     inline const juce::StringArray notes { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" };
     inline const juce::StringArray modes { "Arp", "Triad", "Chord" };
-    inline const juce::StringArray slots { "01", "02", "03", "04", "05", "06" };
+    inline const juce::StringArray slots { "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16" };
     inline const juce::StringArray rates { "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
     constexpr double rateBeats[] { 2.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
     // Octave of the base tone, named the way Live names notes (C3 = MIDI 60)

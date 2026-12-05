@@ -48,6 +48,22 @@ void drawSection (juce::Graphics& g, juce::Rectangle<float> r, const juce::Strin
     g.fillRect (r.getX() + w + 8.0f, r.getCentreY(), juce::jmax (0.0f, r.getWidth() - w - 8.0f), 1.0f);
 }
 
+void dropShadow (juce::Graphics& g, juce::Rectangle<float> r, float corner)
+{
+    juce::Path p;
+    p.addRoundedRectangle (r, corner);
+    juce::DropShadow (juce::Colours::black.withAlpha (0.10f), 10, { 0, 4 }).drawForPath (g, p);
+    juce::DropShadow (juce::Colours::black.withAlpha (0.16f), 3, { 0, 1 }).drawForPath (g, p);
+}
+
+void dropShadowCircle (juce::Graphics& g, juce::Point<float> c, float radius)
+{
+    juce::Path p;
+    p.addEllipse (c.x - radius, c.y - radius, radius * 2, radius * 2);
+    juce::DropShadow (juce::Colours::black.withAlpha (0.12f), 9, { 0, 4 }).drawForPath (g, p);
+    juce::DropShadow (juce::Colours::black.withAlpha (0.18f), 3, { 0, 1 }).drawForPath (g, p);
+}
+
 void drawLabel (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& text, juce::Justification j, juce::Colour c)
 {
     g.setFont (tracked (mono (10.0f), 0.08f));
@@ -93,6 +109,7 @@ void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, floa
         g.strokePath (arc, juce::PathStrokeType (2.0f * s));
     }
     const float r = 11.0f * s;
+    dropShadowCircle (g, c, r);
     g.setColour (silver);
     g.fillEllipse (c.x - r, c.y - r, 2 * r, 2 * r);
     g.setColour (brushed);
@@ -101,8 +118,11 @@ void Look::drawRotarySlider (juce::Graphics& g, int x, int y, int w, int h, floa
     hi.addCentredArc (c.x, c.y, r - 1.0f, r - 1.0f, 0.0f, -0.87f, 0.87f, true);
     g.setColour (white);
     g.strokePath (hi, juce::PathStrokeType (1.0f));
-    g.setColour (ink);
-    g.drawLine ({ at (3.0f, angle), at (8.0f, angle) }, 2.0f * s);
+    // Pointer: light blue with a deeper blue edge so it reads on the silver cap
+    g.setColour (skyDeep);
+    g.drawLine ({ at (2.5f, angle), at (9.0f, angle) }, 4.0f * s);
+    g.setColour (sky);
+    g.drawLine ({ at (3.0f, angle), at (8.5f, angle) }, 2.2f * s);
 }
 
 //==============================================================================
@@ -115,15 +135,15 @@ void Chip::paintButton (juce::Graphics& g, bool highlighted, bool)
 {
     using namespace colours;
     auto r = getLocalBounds().toFloat().reduced (0.5f);
-    const juce::Colour edge = outlineOnly ? (highlighted || selected ? ink : brushed) : ink;
-    g.setColour (selected ? ink : paper);
-    g.fillRoundedRectangle (r, 2.0f);
-    g.setColour (selected ? ink : edge);
-    g.drawRoundedRectangle (r, 2.0f, 1.0f);
-    if (highlighted && ! selected && ! outlineOnly)
-        g.drawRoundedRectangle (r.reduced (1.0f), 1.5f, 1.0f);
+    // A raised key: light face, white top highlight, brushed edge (the shadow is drawn by the panel)
+    g.setColour (selected ? sky : keyFace);
+    g.fillRoundedRectangle (r, 3.0f);
+    g.setColour (selected ? skyDeep : (highlighted ? ink : brushed));
+    g.drawRoundedRectangle (r, 3.0f, 1.0f);
+    g.setColour (selected ? sky.brighter (0.35f) : white);
+    g.drawHorizontalLine ((int) r.getY() + 1, r.getX() + 3.0f, r.getRight() - 3.0f);
     g.setFont (tracked (mono (10.0f), outlineOnly ? 0.06f : 0.08f));
-    g.setColour (selected ? paper : ink);
+    g.setColour (ink);
     const auto shown = upper ? getButtonText().toUpperCase() : getButtonText();
     if (leftAligned) g.drawText (shown, r.reduced (8.0f, 0.0f), juce::Justification::centredLeft, true);
     else             g.drawText (shown, r, juce::Justification::centred, false);
@@ -134,21 +154,42 @@ void Chip::paintButton (juce::Graphics& g, bool highlighted, bool)
     }
 }
 
+Pad::Pad (int n) : juce::Button (juce::String (n).paddedLeft ('0', 2)), number (n)
+{
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+
+void Pad::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    using namespace colours;
+    auto r = getLocalBounds().toFloat().reduced (0.5f);
+    if (down) r = r.translated (0.0f, 1.0f);
+    g.setColour (selected ? sky : keyFace);
+    g.fillRoundedRectangle (r, 3.0f);
+    g.setColour (selected ? skyDeep : (highlighted ? ink : brushed));
+    g.drawRoundedRectangle (r, 3.0f, 1.0f);
+    g.setColour (selected ? sky.brighter (0.35f) : white);
+    g.drawHorizontalLine ((int) r.getY() + 1, r.getX() + 3.0f, r.getRight() - 3.0f);
+    g.setColour (ink);
+    g.setFont (tracked (mono (12.0f), 0.04f));
+    g.drawText (juce::String (number).paddedLeft ('0', 2), r.withTrimmedBottom (r.getHeight() * 0.42f).withTrimmedTop (4.0f), juce::Justification::centred);
+    g.setFont (tracked (mono (9.0f), 0.08f));
+    g.setColour (selected ? ink : graphite.darker (0.25f));
+    g.drawText (shortName, r.withTrimmedTop (r.getHeight() * 0.52f).withTrimmedBottom (4.0f).reduced (3.0f, 0.0f), juce::Justification::centred, true);
+}
+
 void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
     using namespace colours;
     auto r = getLocalBounds().toFloat().reduced (0.5f);
     const bool on = lit || down;
-    g.setColour (on ? ink : silver);
+    g.setColour (on ? sky : silver);
     g.fillRoundedRectangle (r, 3.0f);
-    g.setColour (on ? ink : (highlighted ? ink : brushed));
+    g.setColour (on ? skyDeep : (highlighted ? ink : brushed));
     g.drawRoundedRectangle (r, 3.0f, 1.0f);
-    if (! on)
-    {
-        g.setColour (white);
-        g.drawHorizontalLine (1, r.getX() + 3.0f, r.getRight() - 3.0f);
-    }
-    const auto glyph = on ? paper : ink;
+    g.setColour (on ? sky.brighter (0.35f) : white);
+    g.drawHorizontalLine (1, r.getX() + 3.0f, r.getRight() - 3.0f);
+    const auto glyph = ink;
     const auto c = r.getCentre();
     juce::Path p;
     juce::PathStrokeType stroke (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);

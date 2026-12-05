@@ -217,6 +217,42 @@ int main (int argc, char** argv)
                      ons2.size() >= 2 ? "second note at " + juce::String (ons2[1].t, 3) + " s" : "too few notes");
     }
 
+    // 8b. Looping in Live: the song position jumps back every 4 beats (2 s at 120 BPM) while a clip retriggers the
+    //     note at each loop start. Every loop must keep stepping (v1 went silent for whole loops after a jump).
+    {
+        TonnetzWalkerProcessor p;
+        setParam (p.apvts, pid::rate, 2.0f);   // 1/8 -> 8 steps per 2 s loop
+        std::vector<In> clip;
+        for (int loop = 0; loop < 4; ++loop)
+        {
+            clip.push_back ({ loop * 2.0 + 0.0, 65, true });
+            clip.push_back ({ loop * 2.0 + 1.99, 65, false });   // note ends just before the loop point
+        }
+        auto r = play (p, host, 8.0, clip, {}, [&] (double t) { host.ppq = std::fmod (t, 2.0) * 2.0; });
+        int perLoop[4] {};
+        for (auto& o : r.ons()) if (o.t < 8.0) perLoop[(int) (o.t / 2.0)]++;
+        ok &= check ("Live loop: every loop keeps stepping", perLoop[0] == 8 && perLoop[1] == 8 && perLoop[2] == 8 && perLoop[3] == 8,
+                     juce::String (perLoop[0]) + " / " + juce::String (perLoop[1]) + " / " + juce::String (perLoop[2]) + " / " + juce::String (perLoop[3]) + " notes per loop");
+
+        // Same loop with a note held right across the loop point (pressed just before it)
+        TonnetzWalkerProcessor q;
+        setParam (q.apvts, pid::rate, 2.0f);
+        auto r2 = play (q, host, 6.0, { { 1.9, 65, true }, { 5.9, 65, false } }, {}, [&] (double t) { host.ppq = std::fmod (t, 2.0) * 2.0; });
+        int after = 0;
+        for (auto& o : r2.ons()) if (o.t > 2.05 && o.t < 3.95) ++after;
+        ok &= check ("Live loop: held note survives the jump", after >= 7, juce::String (after) + " notes in the loop after the jump");
+    }
+
+    // 8c. A clip note that ends exactly where the next one starts: off and on land on the same sample
+    {
+        TonnetzWalkerProcessor p;
+        setParam (p.apvts, pid::rate, 2.0f);
+        auto r = play (p, host, 1.0, { { 0.0, 65, true }, { 0.5, 65, true }, { 0.5, 65, false }, { 0.95, 65, false } });
+        int late = 0;
+        for (auto& o : r.ons()) if (o.t > 0.6 && o.t < 0.9) ++late;
+        ok &= check ("back-to-back notes keep the walk going", late >= 1, juce::String (late) + " notes after the retrigger");
+    }
+
     // 9. Free tempo: Sync off runs at the Tempo knob (90 BPM -> 1/8 = 333 ms) even though the host says 120
     {
         TonnetzWalkerProcessor p;
@@ -285,6 +321,20 @@ int main (int argc, char** argv)
             }
         }
         ok &= check ("presets valid, triads at every step", good && tz::presets().size() == 23, detail.trim());
+
+        // v2: 16 numbered slots, each filled with a different walk and a short pad name
+        TonnetzWalkerProcessor p;
+        juce::StringArray names;
+        bool filled = p.getParameters().size() > 0;
+        for (int k = 0; k < tz::kSlots; ++k)
+        {
+            const auto sl = p.getSlot (k);
+            filled &= sl.path.isValid() && sl.path.n >= 3 && juce::String (tz::shortName (sl.name.toRawUTF8())) != "CUSTOM";
+            names.addIfNotAlreadyThere (sl.name);
+        }
+        auto* slotParam = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter (pid::slot));
+        ok &= check ("16 slots, all filled and different", filled && names.size() == 16 && slotParam && slotParam->choices.size() == 16,
+                     juce::String (names.size()) + " different walks");
     }
 
     // 14. State: edited slots, names and every parameter come back after save/load
@@ -292,6 +342,7 @@ int main (int argc, char** argv)
         TonnetzWalkerProcessor p;
         tz::Path custom { { 0, 0 }, { 0, -1 }, { 1, -1 }, { 1, -2 } };
         p.setSlot (3, custom, "Custom");
+        p.setSlot (14, custom, "Custom");
         p.loadPreset (tz::presetIndex ("Octatonic ladder"), 5);
         setParam (p.apvts, pid::mode, 1.0f);
         setParam (p.apvts, pid::tempo, 97.0f);
@@ -300,7 +351,7 @@ int main (int argc, char** argv)
         TonnetzWalkerProcessor q;
         q.setStateInformation (mb.getData(), (int) mb.getSize());
         const bool good = q.getSlot (3).path == custom && q.getSlot (3).name == "Custom" && q.getSlot (5).name == "Octatonic ladder"
-                       && q.getSlot (5).path.n == 8 && q.currentMode() == 1 && std::abs (q.apvts.getRawParameterValue (pid::tempo)->load() - 97.0f) < 0.01f;
+                       && q.getSlot (5).path.n == 8 && q.getSlot (14).path == custom && q.currentMode() == 1 && std::abs (q.apvts.getRawParameterValue (pid::tempo)->load() - 97.0f) < 0.01f;
         ok &= check ("slots + parameters restore", good, "slot 04 " + juce::String (q.getSlot (3).path.n) + " notes, slot 06 " + q.getSlot (5).name);
         ok &= check ("parameter state round trip", stateRoundTrip (q), "pluginval-style restore test");
     }
@@ -320,7 +371,7 @@ int main (int argc, char** argv)
         {
             if (std::fmod (t, 0.8) < 0.006)
             {
-                setParam (p.apvts, pid::slot, (float) rng.nextInt (6));
+                setParam (p.apvts, pid::slot, (float) rng.nextInt (tz::kSlots));
                 setParam (p.apvts, pid::mode, (float) rng.nextInt (3));
                 setParam (p.apvts, pid::rate, (float) rng.nextInt (7));
                 setParam (p.apvts, pid::reverse, (float) rng.nextInt (2));

@@ -1,4 +1,4 @@
-# Tonnetz Walker
+# Tonnetz Walker v2
 
 A VST3 / AU instrument for Ableton Live 12 that turns each note you play into a walk across the
 **Tonnetz**, the lattice of fifths and thirds, and sends the result out as MIDI. Play an F and it might
@@ -28,7 +28,11 @@ Pitch bend, mod wheel and other controllers pass straight through to the synth. 
 - **Base tone:** the 12 note buttons and the **Octave** knob (C1–C5, named the way Live names notes:
   C3 = middle C). With **FOLLOW** on, each incoming note becomes the base tone. With it off, notes only start
   and stop the walk from the panel's base tone.
-- **Path slot 01–06:** six stored walks you can switch while playing (the slot is automatable).
+- **Path slots 01–16:** sixteen numbered pads, each holding a walk you can switch while playing (the slot is
+  automatable). They start filled with the walks that work best: 01 Major, 02 Minor, 03 Maj 7, 04 Min 7,
+  05 Dom 7, 06 Maj 9, 07 Min 9, 08 13th (stacked thirds), 09 Pentatonic, 10 Lydian, 11 Dim 7, 12 Augmented,
+  13 Fourths, 14 Hexatonic ladder, 15 Octatonic ladder, 16 Diatonic rise. Edit any of them on the lattice
+  (the pad then reads CUSTOM). Clear resets a slot to the base tone.
 - **Reverse:** keeps the first note and plays the rest backwards (F C A → F A C).
 - **Mode:**
   - **Arp** plays the walk one note at a time, each note stacked above the last.
@@ -40,15 +44,19 @@ Pitch bend, mod wheel and other controllers pass straight through to the synth. 
   free at the Tempo knob. The first note plays the moment you press a key and the rest land on the grid. A
   grid line within 30 ms of the key press is skipped, so there are no flams.
 - **Output:** **VOICE** on/off, **Level** and **Tone** for the built-in voice.
-- **Presets:** the list on the right follows the mode. Clicking one loads it into the selected slot.
-  - *Arp:* Major / Minor triad, Major 7, Minor 7, Dominant 7, Major 9, Minor 9, Stacked thirds, Pentatonic,
-    Lydian line, Diminished 7, Augmented, Hexatonic roll, Octatonic roll
-  - *Triad:* Diatonic rise, Minor rise, Diatonic fall, Hexatonic ladder, Hexatonic rise, Octatonic ladder,
-    Octatonic fall
-  - *Chord:* the chord shapes plus Fourths stack and Open fifths
 - The **help bar** at the bottom explains whatever is under the mouse.
 
-Slots, names and settings are saved with the Live set.
+Slots, names and settings are saved with the Live set. Sets saved with v1 open in v2 (their six slots load
+into 01–06).
+
+## What changed in v2
+- **Fixed the stutter in Live:** the walk could go silent for whole loops and then come back. The guard that
+  stops doubled notes measured time in song position, which jumps backwards at Live's loop point. It now
+  measures real time. Note-offs are also handled before note-ons that land on the same sample, so a clip
+  note that ends where the next one starts no longer stops the walk.
+- The preset list is gone; the slots grew from 6 to 16 numbered pads, pre-filled with the best walks.
+- Raised keys with soft drop shadows; selected keys and the knob pointers are light blue (Signal Orange
+  stays on the note that is sounding).
 
 ## Building
 Push to `main` and GitHub Actions runs the offline test on Linux, builds a macOS **.dmg** (universal
@@ -59,7 +67,8 @@ Download them from the run's **Artifacts**. Signing setup is in `docs/SIGNING.md
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release
 # offline test: arp order and voicing, gate, reverse, follow / panel base, triad + chord modes, host grid,
-# free tempo, latch, pass-through, built-in voice, presets, state restore, note storm; writes editor.png
+# Live loop jumps, back-to-back notes, free tempo, latch, pass-through, built-in voice, 16 slots, state
+# restore, note storm; writes editor.png
 cmake -B build -DPLUG_BUILD_RENDER_TEST=ON && cmake --build build --target RenderTest && ./build/RenderTest_artefacts/Release/RenderTest
 ```
 

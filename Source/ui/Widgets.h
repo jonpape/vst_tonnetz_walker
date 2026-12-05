@@ -40,6 +40,18 @@ private:
     Icon icon;
 };
 
+// Numbered slot pad: a raised key with the slot number and the walk's short name
+class Pad : public juce::Button
+{
+public:
+    explicit Pad (int number);
+    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+    bool selected = false;
+    juce::String shortName;
+private:
+    int number;
+};
+
 // A choice or bool parameter driving a group of chips (or one toggle chip)
 class ParamChips
 {

@@ -12,7 +12,7 @@
 namespace tz
 {
 constexpr int kMaxNotes = 8;
-constexpr int kSlots = 6;
+constexpr int kSlots = 16;
 
 enum Mode { Arp = 0, Triad = 1, Chord = 2 };
 
@@ -275,6 +275,29 @@ inline bool presetSuits (const Preset& p, int mode)
 {
     const char tag = mode == Arp ? 'A' : mode == Triad ? 'T' : 'C';
     return std::strchr (p.modes, tag) != nullptr;
+}
+
+// Short name printed on a slot pad
+inline const char* shortName (const char* name)
+{
+    static const char* const table[][2] {
+        { "Major triad", "MAJOR" }, { "Minor triad", "MINOR" }, { "Major 7", "MAJ 7" }, { "Minor 7", "MIN 7" },
+        { "Dominant 7", "DOM 7" }, { "Major 9", "MAJ 9" }, { "Minor 9", "MIN 9" }, { "Stacked thirds", "13TH" },
+        { "Pentatonic", "PENTA" }, { "Lydian line", "LYDIAN" }, { "Diminished 7", "DIM 7" }, { "Augmented", "AUG" },
+        { "Hexatonic roll", "HEX" }, { "Octatonic roll", "OCTA" }, { "Fourths stack", "4THS" }, { "Open fifths", "5THS" },
+        { "Diatonic rise", "DIATONIC" }, { "Minor rise", "MIN RISE" }, { "Diatonic fall", "FALL" }, { "Hexatonic ladder", "HEX" },
+        { "Hexatonic rise", "HEX RISE" }, { "Octatonic ladder", "OCTA" }, { "Octatonic fall", "OCT FALL" } };
+    for (auto& row : table) if (std::strcmp (row[0], name) == 0) return row[1];
+    return "CUSTOM";
+}
+
+// What the 16 slots hold on a fresh instance: the walks that work best, most useful first
+inline const char* defaultSlotPreset (int slot)
+{
+    static const char* const names[kSlots] {
+        "Major triad", "Minor triad", "Major 7", "Minor 7", "Dominant 7", "Major 9", "Minor 9", "Stacked thirds",
+        "Pentatonic", "Lydian line", "Diminished 7", "Augmented", "Fourths stack", "Hexatonic ladder", "Octatonic ladder", "Diatonic rise" };
+    return names[(slot % kSlots + kSlots) % kSlots];
 }
 
 // Default mode for a preset: the first one it suits
