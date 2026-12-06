@@ -35,7 +35,11 @@ private:
     std::unique_ptr<juce::ParameterAttachment> slotAttach;
     Chip followChip { "Follow" }, syncChip { "Sync" }, voiceChip { "Voice" };
     std::unique_ptr<ParamChips> rootGroup, modeGroup, followGroup, syncGroup, voiceGroup;
-    IconButton revButton { IconButton::Reverse }, clearButton { IconButton::Clear }, playButton { IconButton::Play };
+    IconButton revButton { IconButton::Reverse }, clearButton { IconButton::Clear }, resetButton { IconButton::Reset }, playButton { IconButton::Play };
+    juce::TextEditor nameField;
+    int renaming = -1;
+    void startRename (int slotIndex);
+    void finishRename (bool save);
     std::unique_ptr<juce::ParameterAttachment> revAttach, playAttach;
     Knob rate, gate, octave, tempo, level, tone;
     Lattice lattice;

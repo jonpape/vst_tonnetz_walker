@@ -32,7 +32,7 @@ private:
 class IconButton : public juce::Button
 {
 public:
-    enum Icon { Reverse, Clear, Play };
+    enum Icon { Reverse, Clear, Reset, Play };
     explicit IconButton (Icon i) : juce::Button ({}), icon (i) {}
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
     bool lit = false;
@@ -46,6 +46,8 @@ class Pad : public juce::Button
 public:
     explicit Pad (int number);
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override { if (onDoubleClick) onDoubleClick(); }
+    std::function<void()> onDoubleClick;
     bool selected = false;
     juce::String shortName;
 private:

@@ -53,11 +53,30 @@ TonnetzWalkerProcessor::SlotData TonnetzWalkerProcessor::getSlot (int index) con
     return slots[(size_t) juce::jlimit (0, tz::kSlots - 1, index)];
 }
 
-void TonnetzWalkerProcessor::setSlot (int index, const tz::Path& path, const juce::String& name)
+void TonnetzWalkerProcessor::setSlot (int index, const tz::Path& path, const juce::String& name, bool named)
 {
     if (! path.isValid()) return;
     const juce::SpinLock::ScopedLockType lock (slotLock);
-    slots[(size_t) juce::jlimit (0, tz::kSlots - 1, index)] = { path, name };
+    slots[(size_t) juce::jlimit (0, tz::kSlots - 1, index)] = { path, name, named };
+}
+
+void TonnetzWalkerProcessor::editSlot (int index, const tz::Path& path)
+{
+    const auto s = getSlot (index);
+    setSlot (index, path, s.named ? s.name : juce::String ("Custom"), s.named);
+}
+
+void TonnetzWalkerProcessor::renameSlot (int index, const juce::String& name)
+{
+    const auto s = getSlot (index);
+    const auto clean = name.removeCharacters ("\r\n\t").trim().substring (0, kMaxNameLength);
+    if (clean.isEmpty()) setSlot (index, s.path, "Custom", false);
+    else                 setSlot (index, s.path, clean, true);
+}
+
+void TonnetzWalkerProcessor::resetSlot (int index)
+{
+    loadPreset (tz::presetIndex (tz::defaultSlotPreset (index)), index);
 }
 
 void TonnetzWalkerProcessor::loadPreset (int presetIndex, int slotIndex)
@@ -317,6 +336,7 @@ void TonnetzWalkerProcessor::getStateInformation (juce::MemoryBlock& destData)
         t.setProperty ("index", k, nullptr);
         t.setProperty ("path", pathToString (s.path), nullptr);
         t.setProperty ("name", s.name, nullptr);
+        t.setProperty ("named", s.named, nullptr);
         slotTree.appendChild (t, nullptr);
     }
     state.appendChild (slotTree, nullptr);
@@ -337,7 +357,7 @@ void TonnetzWalkerProcessor::setStateInformation (const void* data, int sizeInBy
             const int k = t.getProperty ("index", -1);
             tz::Path path;
             if (juce::isPositiveAndBelow (k, tz::kSlots) && pathFromString (t.getProperty ("path").toString(), path))
-                setSlot (k, path, t.getProperty ("name", "Custom").toString());
+                setSlot (k, path, t.getProperty ("name", "Custom").toString(), (bool) t.getProperty ("named", false));
         }
         tree.removeChild (slotTree, nullptr);
     }

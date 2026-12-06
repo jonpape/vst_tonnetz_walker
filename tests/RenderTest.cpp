@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "TestKit.h"
+#include "ui/Lattice.h"
 #include <set>
 
 using namespace tk;
@@ -95,6 +96,8 @@ static bool balanced (const Result& r, double after, juce::String& detail)
     detail = juce::String (hanging) + " hanging, " + juce::String (late) + " notes after release";
     return hanging == 0 && late == 0;
 }
+
+static juce::String pad2s (int v) { return juce::String (v).paddedLeft ('0', 2); }
 
 static void slotPreset (TonnetzWalkerProcessor& p, const char* name, int slot = 0)
 {
@@ -333,8 +336,72 @@ int main (int argc, char** argv)
             names.addIfNotAlreadyThere (sl.name);
         }
         auto* slotParam = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter (pid::slot));
+        ok &= check ("slot order: 01 Major, 02 Minor, 03 Diatonic rise, 16 Octatonic",
+                     p.getSlot (0).name == "Major triad" && p.getSlot (1).name == "Minor triad" && p.getSlot (2).name == "Diatonic rise"
+                     && p.getSlot (15).name == "Octatonic ladder", p.getSlot (2).name + " / " + p.getSlot (15).name);
         ok &= check ("16 slots, all filled and different", filled && names.size() == 16 && slotParam && slotParam->choices.size() == 16,
                      juce::String (names.size()) + " different walks");
+    }
+
+    // 13b. v2.1: Reset, naming, and names that survive edits
+    {
+        TonnetzWalkerProcessor p;
+        p.setSlot (2, tz::Path {}, "Custom");
+        p.resetSlot (2);
+        const bool reset = p.getSlot (2).name == "Diatonic rise" && p.getSlot (2).path.n == 7 && p.getSlot (2).padLabel() == "DIATONIC";
+        ok &= check ("reset brings the original walk back", reset, p.getSlot (2).padLabel());
+
+        p.setSlot (1, tz::Path {}, "Custom");
+        p.renameSlot (1, "Dark walk with a long name");
+        tz::Path edited { { 0, 0 }, { 1, 0 } };
+        p.editSlot (1, edited);
+        const bool named = p.getSlot (1).padLabel() == "DARK WALK" && p.getSlot (1).named && p.getSlot (1).path == edited;
+        ok &= check ("pad name: 9 characters, kept when the walk is edited", named, p.getSlot (1).padLabel());
+
+        p.editSlot (4, edited);
+        p.renameSlot (6, "   ");
+        ok &= check ("unnamed edits read CUSTOM, empty name goes back", p.getSlot (4).padLabel() == "CUSTOM" && p.getSlot (6).padLabel() == "CUSTOM",
+                     p.getSlot (4).padLabel() + " / " + p.getSlot (6).padLabel());
+
+        juce::MemoryBlock mb;
+        p.getStateInformation (mb);
+        TonnetzWalkerProcessor q;
+        q.setStateInformation (mb.getData(), (int) mb.getSize());
+        ok &= check ("pad names saved with the set", q.getSlot (1).padLabel() == "DARK WALK" && q.getSlot (1).named && ! q.getSlot (2).named,
+                     q.getSlot (1).padLabel());
+        for (int k = 0; k < tz::kSlots; ++k) q.resetSlot (k);
+        ok &= check ("shift-reset: all 16 back", q.getSlot (1).name == "Minor triad" && ! q.getSlot (1).named && q.getSlot (4).name == "Minor 7", q.getSlot (1).padLabel());
+    }
+
+    // 13c. v2.1: the lattice zooms so every walk and all its next steps fit the box
+    {
+        juce::ScopedJuceInitialiser_GUI gui;
+        TonnetzWalkerProcessor p;
+        ui::Lattice lat (p);
+        lat.setBounds (0, 0, 446, 398);
+        bool all = true;
+        juce::String detail;
+        for (int k = 0; k < tz::kSlots; ++k)
+        {
+            setParam (p.apvts, pid::slot, (float) k);
+            lat.recentre();
+            all &= lat.walkFits();
+            if (lat.zoomLevel() < 0.995f) detail << pad2s (k + 1) << " " << juce::roundToInt (lat.zoomLevel() * 100.0f) << "%  ";
+        }
+        ok &= check ("all 16 walks fit the lattice", all, detail.trim());
+
+        // the widest possible walks: 8 fifths in a row, and 8 notes straight up the minor thirds
+        tz::Path wide { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 }, { 4, 0 }, { 5, 0 }, { 6, 0 }, { 7, 0 } };
+        tz::Path tall { { 0, 0 }, { 0, 1 }, { 0, 2 }, { 0, 3 }, { 0, 4 }, { 0, 5 }, { 0, 6 }, { 0, 7 } };
+        setParam (p.apvts, pid::slot, 0.0f);
+        p.setSlot (0, wide, "Custom");
+        lat.recentre();
+        const bool w = lat.walkFits();
+        const float zw = lat.zoomLevel();
+        p.setSlot (0, tall, "Custom");
+        lat.recentre();
+        ok &= check ("8-note custom walks fit too", w && lat.walkFits(),
+                     "fifths line " + juce::String (juce::roundToInt (zw * 100.0f)) + "%, thirds line " + juce::String (juce::roundToInt (lat.zoomLevel() * 100.0f)) + "%");
     }
 
     // 14. State: edited slots, names and every parameter come back after save/load

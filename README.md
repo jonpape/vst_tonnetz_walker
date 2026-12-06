@@ -1,4 +1,4 @@
-# Tonnetz Walker v2
+# Tonnetz Walker v2.1
 
 A VST3 / AU instrument for Ableton Live 12 that turns each note you play into a walk across the
 **Tonnetz**, the lattice of fifths and thirds, and sends the result out as MIDI. Play an F and it might
@@ -21,7 +21,8 @@ track to another:
 Pitch bend, mod wheel and other controllers pass straight through to the synth. MIDI goes out on channel 1.
 
 ## The panel
-- **Lattice:** fifths run left to right, major thirds up-right, minor thirds down-right. The small letters
+- **Lattice:** zooms so the whole walk and every note it could step to next always fit (the zoom shows bottom
+  right); while you edit it only re-zooms when the walk would run off the edge. Fifths run left to right, major thirds up-right, minor thirds down-right. The small letters
   in each triangle name the triad it makes (upper = major, lower = minor). Click an **outlined neighbour**
   of the walk's last note to add a step and click the **last note** to remove it. A walk holds up to 8
   notes. The base tone is the black node.
@@ -29,10 +30,14 @@ Pitch bend, mod wheel and other controllers pass straight through to the synth. 
   C3 = middle C). With **FOLLOW** on, each incoming note becomes the base tone. With it off, notes only start
   and stop the walk from the panel's base tone.
 - **Path slots 01–16:** sixteen numbered pads, each holding a walk you can switch while playing (the slot is
-  automatable). They start filled with the walks that work best: 01 Major, 02 Minor, 03 Maj 7, 04 Min 7,
-  05 Dom 7, 06 Maj 9, 07 Min 9, 08 13th (stacked thirds), 09 Pentatonic, 10 Lydian, 11 Dim 7, 12 Augmented,
-  13 Fourths, 14 Hexatonic ladder, 15 Octatonic ladder, 16 Diatonic rise. Edit any of them on the lattice
-  (the pad then reads CUSTOM). Clear resets a slot to the base tone.
+  automatable). They start filled with the walks that work best: 01 Major, 02 Minor, 03 Diatonic rise,
+  04 Maj 7, 05 Min 7, 06 Dom 7, 07 Maj 9, 08 Min 9, 09 13th (stacked thirds), 10 Pentatonic, 11 Lydian,
+  12 Dim 7, 13 Augmented, 14 Fourths, 15 Hexatonic ladder, 16 Octatonic ladder. Edit any of them on the
+  lattice (the pad then reads CUSTOM).
+  - **Double-click a pad** to name it (up to 9 characters; Enter saves, Esc cancels, an empty name goes back
+    to CUSTOM). A named walk keeps its name when you edit it.
+  - **Clear** empties the slot to the base tone. **Reset** puts the slot's original walk and name back;
+    **Shift-click Reset** restores all 16.
 - **Reverse:** keeps the first note and plays the rest backwards (F C A → F A C).
 - **Mode:**
   - **Arp** plays the walk one note at a time, each note stacked above the last.
@@ -48,6 +53,11 @@ Pitch bend, mod wheel and other controllers pass straight through to the synth. 
 
 Slots, names and settings are saved with the Live set. Sets saved with v1 open in v2 (their six slots load
 into 01–06).
+
+## What changed in v2.1
+- The lattice is taller (Output moved under the slot pads) and zooms to fit long walks
+- Diatonic rise moved to pad 03, beside Major and Minor
+- **Reset** (Shift-click for all 16) and double-click **pad names**, saved with the Live set
 
 ## What changed in v2
 - **Fixed the stutter in Live:** the walk could go silent for whole loops and then come back. The guard that

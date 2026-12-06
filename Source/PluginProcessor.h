@@ -15,7 +15,11 @@ public:
     {
         tz::Path path;
         juce::String name;
+        bool named = false;   // the name was typed by the user (kept when the walk is edited)
+        // What the pad shows: a typed name, or the factory walk's short name, or CUSTOM
+        juce::String padLabel() const { return named ? name.toUpperCase().substring (0, 9) : juce::String (tz::shortName (name.toRawUTF8())); }
     };
+    static constexpr int kMaxNameLength = 9;
 
     TonnetzWalkerProcessor();
     ~TonnetzWalkerProcessor() override = default;
@@ -45,7 +49,13 @@ public:
 
     // Path slots (message thread). Edits reach the audio thread at the next block.
     SlotData getSlot (int index) const;
-    void setSlot (int index, const tz::Path& path, const juce::String& name);
+    void setSlot (int index, const tz::Path& path, const juce::String& name, bool named = false);
+    // Edited walk: keeps a typed name, otherwise becomes "Custom"
+    void editSlot (int index, const tz::Path& path);
+    // Typed name; an empty name goes back to "Custom"
+    void renameSlot (int index, const juce::String& name);
+    // Puts the slot's original walk and name back
+    void resetSlot (int index);
     void loadPreset (int presetIndex, int slotIndex);
     int currentSlot() const { return juce::jlimit (0, tz::kSlots - 1, (int) p (pid::slot)->load()); }
     int currentMode() const { return juce::jlimit (0, 2, (int) p (pid::mode)->load()); }

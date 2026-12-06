@@ -23,12 +23,15 @@ public:
     // Called by the editor's timer: repaints only when something it draws has changed
     void refresh();
     juce::String helpAt (juce::Point<float>) const;
+    // true when every note of the walk and all its neighbours are inside the box
+    bool walkFits() const;
+    float zoomLevel() const { return zoom; }
 
     std::function<void (const juce::String&)> onMessage;   // short notices for the help footer
     std::function<void()> onEdited;
 
 private:
-    static constexpr float W = 60.0f, H = 51.96f, R = 16.0f;
+    static constexpr float W = 60.0f, H = 51.96f, R = 16.0f, kLegend = 14.0f;
     juce::Point<float> toScreen (tz::Coord c) const;
     bool hit (juce::Point<float> pos, tz::Coord& out) const;
     void visibleNodes (std::vector<tz::Coord>& out) const;
@@ -36,6 +39,7 @@ private:
 
     TonnetzWalkerProcessor& proc;
     juce::Point<float> view;     // lattice-space centre of the view (in units of W horizontally, H vertically)
+    float zoom = 1.0f;
     juce::Point<float> mouse { -1000.0f, -1000.0f };
     juce::String signature;
 };

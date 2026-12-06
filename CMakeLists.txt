@@ -7,7 +7,7 @@ if(APPLE)
     endif()
 endif()
 
-project(TonnetzWalker VERSION 2.0.0 LANGUAGES C CXX)
+project(TonnetzWalker VERSION 2.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

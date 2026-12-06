@@ -39,9 +39,10 @@ Panel::Panel (TonnetzWalkerProcessor& p)
     for (int k = 0; k < tz::kSlots; ++k)
     {
         auto* pad = slotPads.add (new Pad (k + 1));
-        place (*pad, 794 + (k % 2) * 71, 94 + (k / 2) * 48, 63, 40);
+        place (*pad, 794 + (k % 2) * 71, 94 + (k / 2) * 34, 63, 28);
         pad->onClick = [this, k] { slotAttach->setValueAsCompleteGesture ((float) k); };
-        help[pad] = [this, k] { return "Path slot " + pad2 (k + 1) + dot + proc.getSlot (k).name + dot + "click to play and edit this walk (the slot is automatable)"; };
+        pad->onDoubleClick = [this, k] { startRename (k); };
+        help[pad] = [this, k] { return "Path slot " + pad2 (k + 1) + dot + proc.getSlot (k).name + dot + "click to play and edit this walk" + dot + "double-click to name it"; };
     }
     slotAttach = std::make_unique<juce::ParameterAttachment> (*s.getParameter (pid::slot), [this] (float v)
     {
@@ -51,22 +52,41 @@ Panel::Panel (TonnetzWalkerProcessor& p)
     });
     slotAttach->sendInitialUpdate();
 
-    // Reverse, clear, mode
-    place (revButton, 40, 324, 32, 32);
+    // Reverse, clear, reset, mode
+    place (revButton, 38, 324, 32, 32);
     revAttach = std::make_unique<juce::ParameterAttachment> (*s.getParameter (pid::reverse), [this] (float v) { revButton.lit = v > 0.5f; revButton.repaint(); });
     revAttach->sendInitialUpdate();
     revButton.onClick = [this] { revAttach->setValueAsCompleteGesture (proc.isReversed() ? 0.0f : 1.0f); };
     help[&revButton] = [this] { return juce::String ("Reverse") + dot + (proc.isReversed() ? "on" : "off") + dot + "keeps the first note and plays the rest backwards (F C A" + arrow.trim() + " F A C)"; };
 
-    place (clearButton, 100, 324, 32, 32);
+    place (clearButton, 85, 324, 32, 32);
     clearButton.onClick = [this] { proc.setSlot (proc.currentSlot(), tz::Path {}, "Custom"); lattice.recentre(); };
-    help[&clearButton] = [] { return juce::String ("Clear") + dot + "resets this slot to the base tone only"; };
+    help[&clearButton] = [] { return juce::String ("Clear") + dot + "empties this slot to the base tone only, so you can draw a new walk"; };
+
+    place (resetButton, 132, 324, 32, 32);
+    resetButton.onClick = [this]
+    {
+        if (juce::ModifierKeys::currentModifiers.isShiftDown())
+        {
+            for (int k = 0; k < tz::kSlots; ++k) proc.resetSlot (k);
+            flash ("All 16 slots are back to their original walks.");
+        }
+        else
+        {
+            proc.resetSlot (proc.currentSlot());
+            flash ("Slot " + pad2 (proc.currentSlot() + 1) + " is back to " + tz::defaultSlotPreset (proc.currentSlot()) + ".");
+        }
+        lattice.recentre();
+        refresh();
+    };
+    help[&resetButton] = [this] { return "Reset" + dot + "puts slot " + pad2 (proc.currentSlot() + 1) + "'s original walk (" + tz::defaultSlotPreset (proc.currentSlot())
+                                         + ") back" + dot + "Shift-click resets all 16 slots"; };
 
     std::vector<Chip*> modes;
     for (int k = 0; k < 3; ++k)
     {
         auto* c = modeChips.add (new Chip (choices::modes[k]));
-        place (*c, 148 + k * 56, 328, 52, 24);
+        place (*c, 178 + k * 48, 328, 42, 24);
         modes.push_back (c);
         help[c] = [] { return juce::String ("Mode") + dot + "Arp plays the notes one at a time" + dot + "Triad steps through the chords the walk passes" + dot + "Chord strikes it all at once"; };
     }
@@ -103,23 +123,39 @@ Panel::Panel (TonnetzWalkerProcessor& p)
     knobHelp (&tone, "built-in voice brightness");
 
     // Lattice
-    place (lattice, 332, 94, 446, 296);
+    place (lattice, 332, 94, 446, 398);
     lattice.onMessage = [this] (const juce::String& m) { flash (m); };
     lattice.onEdited = [this] { lattice.refresh(); repaint (displayBox.toNearestInt()); };
     lattice.recentre();
 
-    // Output strip
-    place (followChip, 332, 436, 68, 24);
-    place (syncChip, 408, 436, 52, 24);
-    place (voiceChip, 468, 436, 60, 24);
+    // Output, under the slot pads
+    place (followChip, 794, 398, 64, 24);
+    place (syncChip, 864, 398, 64, 24);
+    place (voiceChip, 794, 438, 46, 24);
     followGroup = std::make_unique<ParamChips> (*s.getParameter (pid::follow), std::vector<Chip*> { &followChip });
     syncGroup = std::make_unique<ParamChips> (*s.getParameter (pid::sync), std::vector<Chip*> { &syncChip });
     voiceGroup = std::make_unique<ParamChips> (*s.getParameter (pid::voice), std::vector<Chip*> { &voiceChip });
     help[&followChip] = [] { return juce::String ("Follow") + dot + "each incoming note becomes the base tone" + dot + "off: notes only start and stop the walk from the panel's base tone"; };
     help[&syncChip] = [] { return juce::String ("Sync") + dot + "lock the steps to Live's tempo and grid" + dot + "off: run free at the Tempo knob"; };
-    help[&voiceChip] = [] { return juce::String ("Voice") + dot + "the built-in sound" + dot + "turn it off when another track plays the MIDI out"; };
-    place (level, 548, 430, 48, 56);
-    place (tone, 604, 430, 48, 56);
+    help[&voiceChip] = [] { return juce::String ("Voice") + dot + "the built-in sound" + dot + "turn it off when another track plays the MIDI out (channel 1)"; };
+    place (level, 842, 430, 44, 56);
+    place (tone, 886, 430, 44, 56);
+
+    // Pad naming: a small text field over the pad
+    nameField.setFont (tracked (mono (10.0f), 0.08f));
+    nameField.setJustification (juce::Justification::centred);
+    nameField.setInputRestrictions (TonnetzWalkerProcessor::kMaxNameLength);
+    nameField.setColour (juce::TextEditor::backgroundColourId, colours::white);
+    nameField.setColour (juce::TextEditor::textColourId, colours::ink);
+    nameField.setColour (juce::TextEditor::outlineColourId, colours::skyDeep);
+    nameField.setColour (juce::TextEditor::focusedOutlineColourId, colours::skyDeep);
+    nameField.setColour (juce::TextEditor::highlightColourId, colours::sky);
+    nameField.setColour (juce::CaretComponent::caretColourId, colours::ink);
+    nameField.setIndents (2, 4);
+    nameField.onReturnKey = [this] { finishRename (true); };
+    nameField.onEscapeKey = [this] { finishRename (false); };
+    nameField.onFocusLost = [this] { finishRename (true); };
+    addChildComponent (nameField);
 
 
     addMouseListener (this, true);
@@ -138,6 +174,33 @@ void Panel::setParam (const char* id, float value)
     }
 }
 
+
+void Panel::startRename (int slotIndex)
+{
+    renaming = slotIndex;
+    const auto s = proc.getSlot (slotIndex);
+    nameField.setText (s.named ? s.name : juce::String(), false);
+    nameField.setBounds (slotPads[slotIndex]->getBounds().reduced (3, 4).withTrimmedTop (10));
+    nameField.setVisible (true);
+    nameField.toFront (true);
+    nameField.grabKeyboardFocus();
+    nameField.selectAll();
+}
+
+void Panel::finishRename (bool save)
+{
+    if (renaming < 0) return;
+    const int k = renaming;
+    renaming = -1;
+    if (save)
+    {
+        proc.renameSlot (k, nameField.getText());
+        flash ("Slot " + pad2 (k + 1) + " is now " + proc.getSlot (k).padLabel() + ".");
+    }
+    nameField.setVisible (false);
+    refresh();
+    repaint (displayBox.toNearestInt());
+}
 
 void Panel::flash (const juce::String& text)
 {
@@ -187,7 +250,7 @@ void Panel::refresh()
 
     for (int k = 0; k < slotPads.size(); ++k)
     {
-        const juce::String shortName = tz::shortName (proc.getSlot (k).name.toRawUTF8());
+        const juce::String shortName = proc.getSlot (k).padLabel();
         if (slotPads[k]->shortName != shortName) { slotPads[k]->shortName = shortName; slotPads[k]->repaint(); }
     }
     if (flashUntil != 0 && juce::Time::getMillisecondCounter() >= flashUntil)
@@ -292,18 +355,15 @@ void Panel::paint (juce::Graphics& g)
 
     drawSection (g, { 32, 200, 284, 14 }, "Base tone");
     drawSection (g, { 32, 302, 284, 14 }, "Path");
-    drawLabel (g, { 16, 360, 80, 12 }, "Reverse");
-    drawLabel (g, { 92, 360, 48, 12 }, "Clear");
-    drawLabel (g, { 148, 360, 164, 12 }, "Mode");
+    drawLabel (g, { 24, 360, 60, 12 }, "Reverse");
+    drawLabel (g, { 71, 360, 60, 12 }, "Clear");
+    drawLabel (g, { 118, 360, 60, 12 }, "Reset");
+    drawLabel (g, { 178, 360, 138, 12 }, "Mode");
     drawSection (g, { 32, 392, 284, 14 }, "Play");
     drawLabel (g, { 252, 458, 48, 12 }, "Play");
 
     drawSection (g, { 332, 72, 446, 14 }, "Lattice");
-    drawSection (g, { 332, 406, 446, 14 }, "Output");
-    g.setFont (tracked (mono (9.0f), 0.08f));
-    g.setColour (graphite);
-    g.drawText ("MIDI OUT", 676, 436, 102, 12, juce::Justification::centredRight);
-    g.drawText ("CHANNEL 1", 676, 450, 102, 12, juce::Justification::centredRight);
+    drawSection (g, { 794, 376, 134, 14 }, "Output");
     drawSection (g, { 794, 72, 134, 14 }, "Path slots");
 
     // Footer help

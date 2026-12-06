@@ -171,11 +171,11 @@ void Pad::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.setColour (selected ? sky.brighter (0.35f) : white);
     g.drawHorizontalLine ((int) r.getY() + 1, r.getX() + 3.0f, r.getRight() - 3.0f);
     g.setColour (ink);
-    g.setFont (tracked (mono (12.0f), 0.04f));
-    g.drawText (juce::String (number).paddedLeft ('0', 2), r.withTrimmedBottom (r.getHeight() * 0.42f).withTrimmedTop (4.0f), juce::Justification::centred);
+    g.setFont (tracked (mono (11.0f), 0.04f));
+    g.drawText (juce::String (number).paddedLeft ('0', 2), r.withHeight (14.0f).translated (0.0f, 2.0f), juce::Justification::centred);
     g.setFont (tracked (mono (9.0f), 0.08f));
     g.setColour (selected ? ink : graphite.darker (0.25f));
-    g.drawText (shortName, r.withTrimmedTop (r.getHeight() * 0.52f).withTrimmedBottom (4.0f).reduced (3.0f, 0.0f), juce::Justification::centred, true);
+    g.drawText (shortName, r.withTrimmedTop (15.0f).withHeight (10.0f).reduced (3.0f, 0.0f), juce::Justification::centred, true);
 }
 
 void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
@@ -206,6 +206,13 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
         case Clear:
             p.startNewSubPath (c.x - 4, c.y - 4); p.lineTo (c.x + 4, c.y + 4);
             p.startNewSubPath (c.x + 4, c.y - 4); p.lineTo (c.x - 4, c.y + 4);
+            g.strokePath (p, stroke);
+            break;
+        case Reset:   // circular arrow
+            p.addCentredArc (c.x, c.y, 5.0f, 5.0f, 0.0f, -2.2f, 2.9f, true);
+            p.startNewSubPath (c.x - 5.5f, c.y - 6.0f);
+            p.lineTo (c.x - 5.5f, c.y - 2.0f);
+            p.lineTo (c.x - 1.5f, c.y - 2.0f);
             g.strokePath (p, stroke);
             break;
         case Play:

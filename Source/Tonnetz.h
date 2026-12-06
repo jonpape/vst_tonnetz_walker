@@ -295,8 +295,8 @@ inline const char* shortName (const char* name)
 inline const char* defaultSlotPreset (int slot)
 {
     static const char* const names[kSlots] {
-        "Major triad", "Minor triad", "Major 7", "Minor 7", "Dominant 7", "Major 9", "Minor 9", "Stacked thirds",
-        "Pentatonic", "Lydian line", "Diminished 7", "Augmented", "Fourths stack", "Hexatonic ladder", "Octatonic ladder", "Diatonic rise" };
+        "Major triad", "Minor triad", "Diatonic rise", "Major 7", "Minor 7", "Dominant 7", "Major 9", "Minor 9",
+        "Stacked thirds", "Pentatonic", "Lydian line", "Diminished 7", "Augmented", "Fourths stack", "Hexatonic ladder", "Octatonic ladder" };
     return names[(slot % kSlots + kSlots) % kSlots];
 }
 

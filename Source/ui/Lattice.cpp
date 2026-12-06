@@ -11,20 +11,20 @@ Lattice::Lattice (TonnetzWalkerProcessor& p) : proc (p)
 
 juce::Point<float> Lattice::toScreen (tz::Coord c) const
 {
-    return { (float) getWidth() * 0.5f + ((float) c.i + (float) c.j * 0.5f - view.x) * W,
-             (float) getHeight() * 0.5f - ((float) c.j - view.y) * H };
+    return { (float) getWidth() * 0.5f + ((float) c.i + (float) c.j * 0.5f - view.x) * W * zoom,
+             ((float) getHeight() - kLegend) * 0.5f - ((float) c.j - view.y) * H * zoom };
 }
 
 bool Lattice::inside (juce::Point<float> p) const
 {
-    return p.x >= R + 4.0f && p.x <= (float) getWidth() - R - 4.0f && p.y >= R + 4.0f && p.y <= (float) getHeight() - R - 4.0f;
+    return p.x >= R + 4.0f && p.x <= (float) getWidth() - R - 4.0f && p.y >= R + 4.0f && p.y <= (float) getHeight() - kLegend - R - 4.0f;
 }
 
 void Lattice::visibleNodes (std::vector<tz::Coord>& out) const
 {
     out.clear();
-    const int rows = (int) std::ceil ((float) getHeight() / H * 0.5f) + 1;
-    const int cols = (int) std::ceil ((float) getWidth() / W * 0.5f) + 2;
+    const int rows = (int) std::ceil ((float) getHeight() / (H * zoom) * 0.5f) + 1;
+    const int cols = (int) std::ceil ((float) getWidth() / (W * zoom) * 0.5f) + 2;
     const int j0 = (int) std::round (view.y);
     for (int j = j0 - rows; j <= j0 + rows; ++j)
     {
@@ -43,15 +43,32 @@ bool Lattice::hit (juce::Point<float> pos, tz::Coord& out) const
     return false;
 }
 
+// Zoom to fit: the whole walk plus one ring of neighbours (the notes it could step to next)
 void Lattice::recentre()
 {
+    if (getWidth() <= 0) return;
     const auto path = proc.getSlot (proc.currentSlot()).path;
-    float x = 0.0f, y = 0.0f;
-    for (int k = 0; k < path.n; ++k) { x += (float) path[k].i + (float) path[k].j * 0.5f; y += (float) path[k].j; }
-    // Snap vertically to a whole row so five full rows always fit the box
-    view = { x / (float) path.n, std::round (y / (float) path.n) };
+    float x0 = 1.0e6f, x1 = -1.0e6f, j0 = 1.0e6f, j1 = -1.0e6f;
+    for (int k = 0; k < path.n; ++k)
+    {
+        const float x = (float) path[k].i + (float) path[k].j * 0.5f, j = (float) path[k].j;
+        x0 = juce::jmin (x0, x); x1 = juce::jmax (x1, x); j0 = juce::jmin (j0, j); j1 = juce::jmax (j1, j);
+    }
+    x0 -= 1.0f; x1 += 1.0f; j0 -= 1.0f; j1 += 1.0f;
+    constexpr float margin = 22.0f;
+    zoom = juce::jmin (1.0f, ((float) getWidth() - 2 * margin) / ((x1 - x0) * W), ((float) getHeight() - kLegend - 2 * margin) / ((j1 - j0) * H));
+    view = { (x0 + x1) * 0.5f, (j0 + j1) * 0.5f };
     signature.clear();
     repaint();
+}
+
+bool Lattice::walkFits() const
+{
+    const auto path = proc.getSlot (proc.currentSlot()).path;
+    for (int k = 0; k < path.n; ++k)
+        for (auto d : { tz::Coord { 0, 0 }, tz::Coord { 1, 0 }, tz::Coord { -1, 0 }, tz::Coord { 0, 1 }, tz::Coord { 0, -1 }, tz::Coord { 1, -1 }, tz::Coord { -1, 1 } })
+            if (! inside (toScreen ({ path[k].i + d.i, path[k].j + d.j }))) return false;
+    return true;
 }
 
 void Lattice::refresh()
@@ -60,7 +77,7 @@ void Lattice::refresh()
     juce::String sig;
     for (int k = 0; k < slot.path.n; ++k) sig << slot.path[k].i << ',' << slot.path[k].j << ';';
     sig << proc.currentSlot() << proc.currentMode() << (proc.isReversed() ? 'r' : 'f') << tz::mod12 (proc.effectiveBase())
-        << '|' << (proc.ui.running.load() ? proc.ui.step.load() : -1) << '|' << proc.ui.serial.load() << '|' << view.x << ',' << view.y;
+        << '|' << (proc.ui.running.load() ? proc.ui.step.load() : -1) << '|' << proc.ui.serial.load() << '|' << view.x << ',' << view.y << ',' << zoom;
     tz::Coord over;
     if (hit (mouse, over)) sig << '|' << over.i << ',' << over.j;
     if (sig != signature) { signature = sig; repaint(); }
@@ -116,17 +133,19 @@ void Lattice::paint (juce::Graphics& g)
         }
     }
 
-    // Triad names inside each triangle (upper = major, lower = minor)
+    // Triad names inside each triangle (upper = major, lower = minor); hidden when zoomed out
     g.setFont (tracked (mono (9.0f), 0.04f));
     g.setColour (graphite);
+    const float dx = W * zoom, dy = H * zoom;
     for (auto c : nodes)
     {
+        if (zoom <= 0.8f) break;
         const tz::Coord r { c.i + 1, c.j }, up { c.i, c.j + 1 }, dn { c.i + 1, c.j - 1 };
         const auto a = toScreen (c);
         if (visible (r) && visible (up))
-            g.drawText (tz::noteName (pcOf (c)), juce::Rectangle<float> (40.0f, 12.0f).withCentre ({ a.x + W * 0.5f, a.y - H / 3.0f }), juce::Justification::centred);
+            g.drawText (tz::noteName (pcOf (c)), juce::Rectangle<float> (40.0f, 12.0f).withCentre ({ a.x + dx * 0.5f, a.y - dy / 3.0f }), juce::Justification::centred);
         if (visible (r) && visible (dn))
-            g.drawText (juce::String (tz::noteName (pcOf (c))) + "m", juce::Rectangle<float> (40.0f, 12.0f).withCentre ({ a.x + W * 0.5f, a.y + H / 3.0f }), juce::Justification::centred);
+            g.drawText (juce::String (tz::noteName (pcOf (c))) + "m", juce::Rectangle<float> (40.0f, 12.0f).withCentre ({ a.x + dx * 0.5f, a.y + dy / 3.0f }), juce::Justification::centred);
     }
 
     if (litTri)
@@ -211,6 +230,9 @@ void Lattice::paint (juce::Graphics& g)
     g.setColour (graphite);
     g.drawText (juce::String::fromUTF8 ("\xe2\x86\x92 5TH  \xc2\xb7  \xe2\x86\x97 MAJ 3RD  \xc2\xb7  \xe2\x86\x98 MIN 3RD"),
                 juce::Rectangle<float> (12.0f, bounds.getBottom() - 16.0f, 240.0f, 12.0f), juce::Justification::centredLeft);
+    if (zoom < 0.995f)
+        g.drawText ("ZOOM " + juce::String (juce::roundToInt (zoom * 100.0f)) + " %",
+                    juce::Rectangle<float> (bounds.getRight() - 112.0f, bounds.getBottom() - 16.0f, 100.0f, 12.0f), juce::Justification::centredRight);
 
     g.setColour (brushed);
     g.drawRoundedRectangle (bounds.reduced (0.5f), 6.0f, 1.0f);
@@ -228,7 +250,7 @@ void Lattice::mouseDown (const juce::MouseEvent& e)
 
     if (c == path.last())
     {
-        if (path.n > 1) { path.removeLast(); proc.setSlot (index, path, "Custom"); if (onEdited) onEdited(); }
+        if (path.n > 1) { path.removeLast(); proc.editSlot (index, path); if (! walkFits()) recentre(); if (onEdited) onEdited(); }
         return;
     }
     if (path.contains (c))
@@ -247,9 +269,8 @@ void Lattice::mouseDown (const juce::MouseEvent& e)
         return;
     }
     path.append (c);
-    proc.setSlot (index, path, "Custom");
-    const auto p = toScreen (c);
-    if (p.x < 70.0f || p.x > (float) getWidth() - 70.0f || p.y < 60.0f || p.y > (float) getHeight() - 60.0f) recentre();
+    proc.editSlot (index, path);
+    if (! walkFits()) recentre();   // only re-zoom when the walk or its next steps would leave the box
     if (onEdited) onEdited();
 }
 
