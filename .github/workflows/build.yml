@@ -163,6 +163,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --generate-notes \
-            artifacts/TonnetzWalker-macOS/TonnetzWalker-macOS.dmg \
-            artifacts/TonnetzWalker-Windows/TonnetzWalker-Windows.zip
+          FILES="artifacts/TonnetzWalker-macOS/TonnetzWalker-macOS.dmg artifacts/TonnetzWalker-Windows/TonnetzWalker-Windows.zip"
+          # A release made by hand on GitHub creates the tag first; attach the builds to it instead of failing.
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --clobber $FILES
+          else
+            gh release create "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --generate-notes $FILES
+          fi
